@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS LOGIN MANAGER</title>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        h1 { color: #232f3e; }
+
+        .summary, .message {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .message {
+            background: #e8f2ff;
+            color: #174b80;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1000px;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+        }
+
+        th {
+            background: #232f3e;
+            color: white;
+        }
+
+        .running { color: #16803c; font-weight: bold; }
+        .stopped { color: #d97706; font-weight: bold; }
+        .other { color: #666; font-weight: bold; }
+
+        input[name="otp"] {
+            width: 85px;
+            padding: 7px;
+            margin-bottom: 5px;
+        }
+
+        button {
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+            margin: 2px;
+        }
+
+        .start { background: #16803c; }
+        .stop { background: #d97706; }
+        .reboot { background: #2563eb; }
+        .ssh {
+            display: inline-block;
+            background: #232f3e;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            text-decoration: none;
+            margin: 2px;
+        }
+
+        .ssh:hover {
+            background: #37475a;
+        }
+
+        .refresh {
+            display: inline-block;
+            padding: 10px 18px;
+            background: #ff9900;
+            color: #232f3e;
+            text-decoration: none;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 700px) {
+            body { padding: 10px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>AWS LOGIN MANAGER</h1>
+    <p>AWS EC2 インスタンス管理画面</p>
+
+    {% if message %}
+        <div class="message">{{ message }}</div>
+    {% endif %}
+
+    {% if error %}
+        <div class="error">
+            AWS接続エラー：{{ error }}
+        </div>
+    {% else %}
+
+        <div class="summary">
+            <strong>EC2インスタンス数：</strong>
+            {{ instances|length }} 台
+            <br>
+            <strong>リージョン：</strong>
+            ap-northeast-1（東京）
+        </div>
+
+        <a href="/" class="refresh">一覧を更新</a>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>インスタンス名</th>
+                        <th>インスタンスID</th>
+                        <th>タイプ</th>
+                        <th>状態</th>
+                        <th>プライベートIP</th>
+                        <th>パブリックIP</th>
+                        <th>AZ</th>
+                        <th>SSH接続</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                {% for instance in instances %}
+                    <tr>
+                        <td>{{ instance.name }}</td>
+                        <td>{{ instance.id }}</td>
+                        <td>{{ instance.type }}</td>
+
+                        <td class="
+                            {% if instance.state == 'running' %}running
+                            {% elif instance.state == 'stopped' %}stopped
+                            {% else %}other{% endif %}
+                        ">
+                            {{ instance.state }}
+                        </td>
+
+                        <td>{{ instance.private_ip }}</td>
+                        <td>{{ instance.public_ip }}</td>
+                        <td>{{ instance.az }}</td>
+                        <td>
+                            {% if instance.state == 'running' %}
+                                <a href="/ssh/{{ instance.id }}" class="ssh">SSH接続</a>
+                            {% else %}
+                                <span>停止中</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if instance.state in ['running', 'stopped'] %}
+
+                                <form
+                                    action="/ec2/{{ instance.id }}/{{ 'start' if instance.state == 'stopped' else 'stop' }}"
+                                    method="post"
+                                    onsubmit="return confirm('このEC2の操作を実行しますか？');"                                >
+                                    <input
+                                        type="password"
+                                        name="otp"
+                                        placeholder="6桁コード"
+                                        maxlength="6"
+                                        inputmode="numeric"
+                                        pattern="[0-9]{6}"
+                                        required
+                                    >
+
+                                    {% if instance.state == 'stopped' %}
+                                        <button class="start" type="submit">起動</button>
+                                    {% else %}
+                                        <button class="stop" type="submit">停止</button>
+                                    {% endif %}
+                                </form>
+
+                                {% if instance.state == 'running' %}
+                                    <form
+                                        action="/ec2/{{ instance.id }}/reboot"
+                                        method="post"
+                                        onsubmit="return confirm('このEC2を再起動しますか？');"
+                                    >
+                                        <input
+                                            type="password"
+                                            name="otp"
+                                            placeholder="6桁コード"
+                                            maxlength="6"
+                                            inputmode="numeric"
+                                            pattern="[0-9]{6}"
+                                            required
+                                        >
+                                        <button class="reboot" type="submit">再起動</button>
+                                    </form>
+                                {% endif %}
+
+                            {% else %}
+                                操作できません
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    {% endif %}
+
+</div>
+</body>
+</html>

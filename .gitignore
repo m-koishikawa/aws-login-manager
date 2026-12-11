@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 仮想環境
+venv/
+.venv/
+
+# 環境変数・秘密情報
+.env
+.env.*
+!.env.example
+
+# AWS認証情報
+.aws/
+credentials
+
+# SSH秘密鍵
+*.pem
+id_rsa
+id_ed25519
+
+# ログ・一時ファイル
+*.log
+.DS_Store
+
+# 個人用メモ
+README copy.md
+README copy2.md
